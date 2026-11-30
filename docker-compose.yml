@@ -23,8 +23,8 @@ services:
       - jwks-data:/var/lib/jwks
 
     healthcheck:
-      # Assumes busybox wget in the nonroot image
-      test: wget -qO- http://localhost:41518/health
+      # Liberica hardened image has no wget/curl; busybox ships a wget applet
+      test: busybox wget -qO- http://localhost:41518/health
       interval: 30s
       timeout: 10s
       retries: 3

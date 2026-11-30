@@ -6,8 +6,8 @@
 #
 
 # ── Stage 1: Build ────────────────────────────────────────────────────────────
-# Uses Maven with Eclipse Temurin JDK 25 to compile the Micronaut fat JAR
-FROM maven:3.9-eclipse-temurin-25 AS builder
+# Uses Maven with Eclipse Temurin JDK 27 to compile the Micronaut fat JAR
+FROM maven:3.10.2-eclipse-temurin-27 AS builder
 
 WORKDIR /build
 
@@ -19,9 +19,9 @@ COPY src src
 RUN mvn package -DskipTests
 
 # ── Stage 2: Runtime ──────────────────────────────────────────────────────────
-# Liberica hardened JRE 25 — CDS enabled, non-root user, glibc
+# Liberica hardened JRE 27 — CDS enabled, non-root user, glibc
 # Minimal attack surface, production-hardened JVM runtime
-FROM bellsoft/hardened-liberica-runtime-container:jre-25-cds-nonroot-glibc
+FROM bellsoft/hardened-liberica-runtime-container:jre-27-cds-nonroot-glibc
 
 WORKDIR /app
 
@@ -38,6 +38,14 @@ EXPOSE 41518
 
 # Container-aware heap sizing — let the JVM adapt to container memory limits
 # CDS is already enabled in the base image for faster startup
-ENV JAVA_OPTS="-XX:MaxRAMPercentage=75.0"
+# Prod defaults baked in; override at run time with -e / --env-file
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75.0" \
+    MICRONAUT_ENVIRONMENTS="prod" \
+    TOKEN_EXPIRY_MINUTES="15" \
+    JWK_ROTATION_INTERVAL_MINUTES="960"
+
+# Self-contained healthcheck (busybox wget ships in the Liberica image)
+HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
+    CMD busybox wget -qO- http://localhost:41518/health || exit 1
 
 ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]
