@@ -6,17 +6,27 @@
 #
 
 # ── Stage 1: Build ────────────────────────────────────────────────────────────
-# Uses Maven with Eclipse Temurin JDK 27 to compile the Micronaut fat JAR
-FROM maven:3.10.2-eclipse-temurin-27 AS builder
+# BellSoft Liberica JDK 27 (amd64 + arm64). Official Maven images have no arm64,
+# so Maven is fetched separately (same version as the Maven wrapper).
+FROM bellsoft/liberica-openjdk-debian:27 AS builder
+
+ARG MAVEN_VERSION=3.10.2
 
 WORKDIR /build
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl ca-certificates \
+ && curl -fsSL "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/apache-maven-${MAVEN_VERSION}-bin.tar.gz" \
+    | tar -xz -C /opt \
+ && ln -s "/opt/apache-maven-${MAVEN_VERSION}/bin/mvn" /usr/local/bin/mvn \
+ && rm -rf /var/lib/apt/lists/*
 
 # Copy project files
 COPY pom.xml .
 COPY src src
 
 # Build the application JAR (AOT is disabled by default)
-RUN mvn package -DskipTests
+RUN mvn -B package -DskipTests
 
 # ── Stage 2: Runtime ──────────────────────────────────────────────────────────
 # Liberica hardened JRE 27 — CDS enabled, non-root user, glibc

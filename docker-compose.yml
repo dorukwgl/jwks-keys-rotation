@@ -1,7 +1,9 @@
 services:
   jwks:
+    # Oracle server is ARM (aarch64)
+    platform: linux/arm64
     build: .
-    image: jwks:latest
+    image: jwks:prod
     container_name: jwks-server
     restart: unless-stopped
 
@@ -30,5 +32,13 @@ services:
       retries: 3
       start_period: 15s
 
+    networks:
+      # ambient container resolves it as `jwks-server:41518` on this network
+      - shared-infra-net
+
 volumes:
   jwks-data:
+
+networks:
+  shared-infra-net:
+    external: true
